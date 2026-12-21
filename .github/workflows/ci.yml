@@ -1,0 +1,28 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build-test-scan:
+    runs-on: ubuntu-24.04
+    env:
+      POSTGRES_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build and start
+        run: docker compose up -d --build --wait
+      - name: Smoke test
+        run: ./scripts/smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Trivy scan
+        # Pinned by SHA: trivy-action tags were hijacked in March 2026
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: linkly:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
