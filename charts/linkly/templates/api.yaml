@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports: [{containerPort: 8000}]
+          env:
+            - name: PGPASSWORD_VALUE
+              valueFrom: {secretKeyRef: {name: linkly-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql://linkly:$(PGPASSWORD_VALUE)@db:5432/linkly"}
+            - {name: REDIS_URL, value: "redis://cache:6379/0"}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}}
+          readinessProbe: {httpGet: {path: /readyz, port: 8000}}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api}
+spec:
+  selector: {app: api}
+  ports: [{port: 8000}]
