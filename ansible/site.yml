@@ -1,0 +1,29 @@
+- hosts: all
+  become: true
+  tasks:
+    - name: Copy application
+      ansible.builtin.copy:
+        src: "../{{ item }}"
+        dest: /tmp/linkly/
+        mode: preserve
+      loop: [app, db, deploy, scripts, requirements.txt]
+    - name: Run setup script
+      ansible.builtin.command: ./scripts/setup.sh
+      args:
+        chdir: /tmp/linkly
+    - name: Create drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/linkly.service.d
+        state: directory
+    - name: Listen for the load balancer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/linkly.service.d/listen.conf
+        content: |
+          [Service]
+          ExecStart=
+          ExecStart=/opt/linkly/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+    - name: Restart linkly
+      ansible.builtin.systemd_service:
+        name: linkly
+        state: restarted
+        daemon_reload: true
