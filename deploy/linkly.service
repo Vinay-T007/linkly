@@ -1,0 +1,18 @@
+[Unit]
+Description=linkly URL shortener
+After=network-online.target postgresql.service redis6.service
+Wants=network-online.target postgresql.service redis6.service
+
+[Service]
+User=linkly
+WorkingDirectory=/opt/linkly
+EnvironmentFile=/etc/linkly.env
+ExecStart=/opt/linkly/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
