@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: linkly, namespace: argocd}
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vinay-T007/linkly.git
+    targetRevision: main
+    path: charts/linkly
+    helm:
+      parameters:
+        - {name: image.tag, value: "7a92e6f"}
+      fileParameters:
+        - {name: schema, path: ../../db/schema.sql}
+  destination: {server: https://kubernetes.default.svc, namespace: linkly}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
