@@ -13,9 +13,12 @@ data:
       otlp_grpc:
         endpoint: jaeger:4317
         tls: {insecure: true}
+      otlp_http/newrelic:
+        endpoint: https://otlp.nr-data.net
+        headers: {api-key: "${env:NEW_RELIC_LICENSE_KEY}"}
     service:
       pipelines:
-        traces: {receivers: [otlp], processors: [batch], exporters: [otlp_grpc]}
+        traces: {receivers: [otlp], processors: [batch], exporters: [otlp_grpc, otlp_http/newrelic]}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -29,6 +32,9 @@ spec:
         - name: collector
           image: otel/opentelemetry-collector:0.166.0
           args: ["--config=/conf/config.yaml"]
+          env:
+            - name: NEW_RELIC_LICENSE_KEY
+              valueFrom: {secretKeyRef: {name: newrelic, key: license-key, optional: true}}
           resources: {limits: {memory: 256Mi}}
           volumeMounts: [{name: conf, mountPath: /conf}]
       volumes:
