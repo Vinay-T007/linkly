@@ -14,7 +14,7 @@ data:
         endpoint: jaeger:4317
         tls: {insecure: true}
       otlp_http/newrelic:
-        endpoint: https://otlp.nr-data.net
+        endpoint: https://otlp.eu01.nr-data.net
         headers: {api-key: "${env:NEW_RELIC_LICENSE_KEY}"}
     service:
       pipelines:
