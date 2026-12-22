@@ -20,6 +20,8 @@ spec:
               valueFrom: {secretKeyRef: {name: linkly-db, key: password}}
             - {name: DATABASE_URL, value: "postgresql://linkly:$(PGPASSWORD_VALUE)@db:5432/linkly"}
             - {name: REDIS_URL, value: "redis://cache:6379/0"}
+            - {name: OTEL_SERVICE_NAME, value: linkly-api}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318"}
           livenessProbe: {httpGet: {path: /healthz, port: 8000}}
           readinessProbe: {httpGet: {path: /readyz, port: 8000}}
           resources:

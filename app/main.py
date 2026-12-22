@@ -10,6 +10,8 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl
 
+from app.tracing import setup_tracing
+
 pool = ConnectionPool(os.environ["DATABASE_URL"], open=False, timeout=3)
 cache = redis.Redis.from_url(
     os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"),
@@ -49,6 +51,9 @@ async def record_metrics(request: Request, call_next):
 @app.get("/metrics")
 def metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+setup_tracing(app)
 
 
 class LinkIn(BaseModel):
