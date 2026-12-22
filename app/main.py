@@ -1,10 +1,12 @@
 import os
 import secrets
+import time
 from contextlib import asynccontextmanager
 
 import redis
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl
 
@@ -24,6 +26,29 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="linkly", lifespan=lifespan)
+
+REQUESTS = Counter("linkly_requests_total", "HTTP requests", ["method", "route", "status"])
+LATENCY = Histogram("linkly_request_seconds", "Request duration", ["route"])
+
+
+@app.middleware("http")
+async def record_metrics(request: Request, call_next):
+    start = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        # Route template, not the raw path, so short codes don't create new series
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        REQUESTS.labels(request.method, route, status).inc()
+        LATENCY.labels(route).observe(time.perf_counter() - start)
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 class LinkIn(BaseModel):
