@@ -1,0 +1,26 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata: {name: verify-linkly}
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: linkly}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/vinay-t007/linkly*"
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/Vinay-T007/linkly/.github/workflows/ci.yml@refs/heads/main
+        ctlog: {url: "https://rekor.sigstore.dev"}
+  validations:
+    - expression: images.containers.map(i, verifyImageSignatures(i, [attestors.ci])).all(n, n > 0)
+      message: linkly image is not signed by the ci workflow
