@@ -1,0 +1,11 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: linkly
+  description: Small URL shortener used to practise a DevOps toolchain
+  annotations:
+    github.com/project-slug: Vinay-T007/linkly
+spec:
+  type: service
+  lifecycle: experimental
+  owner: user:default/vinay
