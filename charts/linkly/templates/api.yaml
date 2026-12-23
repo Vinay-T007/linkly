@@ -1,3 +1,8 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: api}
+automountServiceAccountToken: false
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: api}
@@ -5,20 +10,39 @@ spec:
   replicas: {{ .Values.replicas }}
   selector: {matchLabels: {app: api}}
   template:
-    metadata: {labels: {app: api}}
+    metadata:
+      labels: {app: api}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: linkly-api
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/agent-run-as-same-user: "true"
+        vault.hashicorp.com/agent-requests-cpu: 25m
+        vault.hashicorp.com/agent-requests-mem: 32Mi
+        vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
+        vault.hashicorp.com/agent-inject-secret-db: secret/data/linkly/db
+        vault.hashicorp.com/agent-inject-template-db: |
+          {{ `{{- with secret "secret/data/linkly/db" -}}
+          export DATABASE_URL="postgresql://linkly:{{ .Data.data.password }}@db:5432/linkly"
+          {{- end }}` }}
     spec:
+      serviceAccountName: api
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, audience: vault, expirationSeconds: 600}
       containers:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: [/bin/sh, -c]
+          args: [". /vault/secrets/db && exec /venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000"]
           ports: [{containerPort: 8000}]
           env:
-            - name: PGPASSWORD_VALUE
-              valueFrom: {secretKeyRef: {name: linkly-db, key: password}}
-            - {name: DATABASE_URL, value: "postgresql://linkly:$(PGPASSWORD_VALUE)@db:5432/linkly"}
             - {name: REDIS_URL, value: "redis://cache:6379/0"}
             - {name: OTEL_SERVICE_NAME, value: linkly-api}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318"}
@@ -28,6 +52,7 @@ spec:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {memory: 256Mi}
           securityContext:
+            runAsUser: 10001
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
