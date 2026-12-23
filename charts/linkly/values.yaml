@@ -1,5 +1,5 @@
 replicas: 2
 image:
-  repository: linkly
-  tag: dev
+  repository: ghcr.io/vinay-t007/linkly
+  tag: "d5170da29aca7dfa51eb94e562ca74090cfa951a"
 schema: ""
