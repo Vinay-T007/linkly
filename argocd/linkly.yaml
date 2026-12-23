@@ -8,8 +8,6 @@ spec:
     targetRevision: main
     path: charts/linkly
     helm:
-      parameters:
-        - {name: image.tag, value: "e2eb3ec"}
       fileParameters:
         - {name: schema, path: ../../db/schema.sql}
   destination: {server: https://kubernetes.default.svc, namespace: linkly}
